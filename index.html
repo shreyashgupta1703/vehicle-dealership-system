@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DriveDesk — Dealership Management</title>
+<style>
+  :root {
+    --ink: #20242b; --ink-soft: #565f6b; --paper: #f5f6f4; --panel: #fff;
+    --line: #dfe2e4; --blue: #2e5a8f; --blue-dark: #1f3f66;
+    --amber: #b8863b; --rust: #a23e3e; --green: #2f6f5e; --radius: 6px;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif; background:var(--paper); color:var(--ink); }
+  .app { display:flex; min-height:100vh; }
+  .sidebar { width:220px; background:var(--ink); color:#e7e9e6; padding:24px 18px; flex-shrink:0; }
+  .brand { font-size:19px; font-weight:700; }
+  .brand span { color:#8fa9c9; }
+  .brand-sub { font-size:12px; color:#9aa5ab; margin-bottom:26px; }
+  .role-switch { margin-bottom:24px; }
+  .role-switch label { display:block; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#8b969c; margin-bottom:6px; }
+  .role-switch select { width:100%; padding:8px; border-radius:var(--radius); border:1px solid #3a4553; background:#262f3b; color:#e8eae6; font-size:14px; }
+  .nav-item { display:block; padding:9px 10px; margin-bottom:2px; border-radius:var(--radius); color:#c6cdd1; cursor:pointer; font-size:14px; }
+  .nav-item.active { background:#2a3644; color:#fff; }
+  .nav-item:hover:not(.active) { background:#232c38; }
+  .whoami { margin-top:26px; padding-top:16px; border-top:1px solid #333f4c; font-size:13px; color:#9aa5ab; }
+  .whoami strong { color:#dfe3e0; display:block; font-size:14px; }
+  .main { flex:1; padding:30px 38px; max-width:1150px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .lead { color:var(--ink-soft); font-size:14px; margin:0 0 24px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px; margin-bottom:26px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px; }
+  .card .num { font-size:25px; font-weight:700; }
+  .card .label { font-size:12.5px; color:var(--ink-soft); margin-top:2px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); margin-bottom:22px; }
+  .panel h2 { font-size:15px; margin:0; padding:14px 18px; border-bottom:1px solid var(--line); }
+  .panel-body { padding:16px 18px; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th { text-align:left; font-weight:600; color:var(--ink-soft); font-size:11.5px; text-transform:uppercase; letter-spacing:.03em; padding:6px 10px; border-bottom:1px solid var(--line); }
+  td { padding:9px 10px; border-bottom:1px solid #eef0f2; vertical-align:middle; }
+  tr:last-child td { border-bottom:none; }
+  .badge { display:inline-block; padding:3px 9px; border-radius:20px; font-size:12px; font-weight:600; }
+  .badge.Available { background:#e3efe9; color:var(--green); }
+  .badge.Reserved { background:#fbf0dc; color:var(--amber); }
+  .badge.Sold { background:#eceef0; color:#6b7480; }
+  .badge.InService, .badge.Service { background:#f5e3e3; color:var(--rust); }
+  .badge.Open { background:#fbf0dc; color:var(--amber); }
+  .badge.Converted { background:#e3efe9; color:var(--green); }
+  .badge.Lost { background:#f5e3e3; color:var(--rust); }
+  .badge.NotApplied { background:#eceef0; color:#6b7480; }
+  .badge.Pending { background:#fbf0dc; color:var(--amber); }
+  .badge.Approved { background:#e3efe9; color:var(--green); }
+  .badge.Declined { background:#f5e3e3; color:var(--rust); }
+  .flag { color:var(--rust); font-weight:600; }
+  form.grid-form { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  form.grid-form .full { grid-column:1/-1; }
+  label.f { display:block; font-size:12.5px; color:var(--ink-soft); margin-bottom:4px; }
+  select, input[type=text], input[type=number], input[type=date], input[type=datetime-local], textarea {
+    width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:var(--radius); font-size:14px; font-family:inherit;
+  }
+  textarea { resize:vertical; min-height:44px; }
+  button { background:var(--blue); color:#fff; border:none; padding:9px 16px; border-radius:var(--radius); font-size:14px; cursor:pointer; font-weight:600; }
+  button:hover { background:var(--blue-dark); }
+  button.small { padding:5px 10px; font-size:12.5px; }
+  .msg { padding:10px 14px; border-radius:var(--radius); font-size:13.5px; margin-bottom:14px; }
+  .msg.error { background:#f5e3e3; color:var(--rust); }
+  .msg.ok { background:#e3efe9; color:var(--green); }
+  .empty { color:var(--ink-soft); font-size:13.5px; padding:6px 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="sidebar">
+    <div class="brand">Drive<span>Desk</span></div>
+    <div class="brand-sub">Dealership Management</div>
+    <div class="role-switch">
+      <label>Viewing as</label>
+      <select id="userSelect" onchange="setCurrentUser(this.value)"></select>
+    </div>
+    <a class="nav-item" data-view="dashboard" onclick="setView('dashboard')">Dashboard</a>
+    <a class="nav-item" data-view="inventory" onclick="setView('inventory')">Inventory</a>
+    <a class="nav-item" data-view="leads" onclick="setView('leads')">Leads</a>
+    <a class="nav-item" data-view="newlead" onclick="setView('newlead')">New Lead</a>
+    <a class="nav-item" data-view="testdrives" onclick="setView('testdrives')">Test Drives</a>
+    <a class="nav-item" data-view="recordsale" onclick="setView('recordsale')">Record Sale</a>
+    <a class="nav-item" data-view="reports" onclick="setView('reports')" id="navReports">Manager Reports</a>
+    <div class="whoami">
+      <strong id="whoamiName"></strong>
+      <span id="whoamiRole"></span>
+    </div>
+  </div>
+  <div class="main" id="main"></div>
+</div>
+
+<script>
+/* ============ In-memory data model ============ */
+let salespeople = [
+  {id:1, name:"Kabelo Sithole", role:"Salesperson"},
+  {id:2, name:"Michelle Fourie", role:"Salesperson"},
+  {id:3, name:"Tumi Ndlovu", role:"Sales Manager"},
+];
+
+let customers = [
+  {id:1, name:"Kagiso Mahlangu"}, {id:2, name:"Bianca van der Merwe"}, {id:3, name:"Thabo Khoza"},
+  {id:4, name:"Mandy Pretorius"}, {id:5, name:"Sizwe Mkhize"},
+];
+
+let vehicles = [
+  {id:1, vin:"SA000000000001", make:"Toyota", model:"Corolla", year:2025, condition:"New", listPrice:380000, costPrice:330000, intake:"2026-07-01", status:"Available"},
+  {id:2, vin:"SA000000000002", make:"Ford", model:"Ranger", year:2024, condition:"Pre-Owned", listPrice:520000, costPrice:460000, intake:"2026-05-15", status:"Available"},
+  {id:3, vin:"SA000000000003", make:"VW", model:"Polo", year:2026, condition:"New", listPrice:310000, costPrice:270000, intake:"2026-09-01", status:"Reserved"},
+  {id:4, vin:"SA000000000004", make:"Hyundai", model:"Tucson", year:2023, condition:"Pre-Owned", listPrice:450000, costPrice:390000, intake:"2026-03-10", status:"Available"},
+  {id:5, vin:"SA000000000005", make:"Suzuki", model:"Swift", year:2025, condition:"New", listPrice:260000, costPrice:225000, intake:"2026-08-20", status:"Sold"},
+];
+
+let leads = [
+  {id:1, customerId:1, vehicleId:1, salespersonId:1, source:"Walk-in", status:"Open", notes:"Interested, booking test drive"},
+  {id:2, customerId:2, vehicleId:4, salespersonId:2, source:"Online", status:"Open", notes:"Awaiting callback"},
+  {id:3, customerId:5, vehicleId:5, salespersonId:1, source:"Referral", status:"Converted", notes:"Bought the Swift"},
+];
+let nextLeadId = 4;
+
+let testDrives = [
+  {id:1, leadId:1, vehicleId:1, scheduledAt:"2026-10-15T10:00", completed:false},
+];
+let nextTdId = 2;
+
+let sales = [
+  {id:1, vehicleId:5, customerId:5, salespersonId:1, leadId:3, price:258000, date:"2026-10-05", financeStatus:"Approved"},
+];
+let nextSaleId = 2;
+
+let currentUserId = 1;
+let currentView = "dashboard";
+
+/* ============ Helpers ============ */
+function sp(id){ return salespeople.find(s=>s.id===id); }
+function cust(id){ return customers.find(c=>c.id===id); }
+function veh(id){ return vehicles.find(v=>v.id===id); }
+function daysBetween(a,b){ return Math.round((new Date(b) - new Date(a)) / 86400000); }
+function todayStr(){ return "2026-10-13"; }
+
+function populateUserSelect(){
+  const sel = document.getElementById('userSelect');
+  sel.innerHTML = salespeople.map(s => `<option value="${s.id}" ${s.id===currentUserId?'selected':''}>${s.name} — ${s.role}</option>`).join('');
+}
+function setCurrentUser(id){
+  currentUserId = parseInt(id);
+  if(currentView === 'reports' && sp(currentUserId).role !== 'Sales Manager') currentView = 'dashboard';
+  render();
+}
+function setView(v){ currentView = v; render(); }
+
+function render(){
+  populateUserSelect();
+  const user = sp(currentUserId);
+  document.getElementById('whoamiName').textContent = user.name;
+  document.getElementById('whoamiRole').textContent = user.role;
+  document.getElementById('navReports').style.display = (user.role === 'Sales Manager') ? 'block' : 'none';
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === currentView));
+
+  const main = document.getElementById('main');
+  if(currentView === 'dashboard') main.innerHTML = renderDashboard(user);
+  else if(currentView === 'inventory') main.innerHTML = renderInventory(user);
+  else if(currentView === 'leads') main.innerHTML = renderLeads(user);
+  else if(currentView === 'newlead') { main.innerHTML = renderNewLead(user); }
+  else if(currentView === 'testdrives') { main.innerHTML = renderTestDrives(user); }
+  else if(currentView === 'recordsale') { main.innerHTML = renderRecordSale(user); }
+  else if(currentView === 'reports') main.innerHTML = renderReports(user);
+}
+
+function renderDashboard(user){
+  const myLeads = leads.filter(l=>l.salespersonId===user.id && l.status==='Open');
+  const available = vehicles.filter(v=>v.status==='Available').length;
+  const mySales = sales.filter(s=>s.salespersonId===user.id);
+  const upcomingTd = testDrives.filter(t=> !t.completed && (user.role==='Sales Manager' || leads.find(l=>l.id===t.leadId)?.salespersonId===user.id));
+
+  return `
+    <h1>Welcome back, ${user.name.split(' ')[0]}</h1>
+    <p class="lead">Here's today's snapshot.</p>
+    <div class="cards">
+      <div class="card"><div class="num">${myLeads.length}</div><div class="label">Your open leads</div></div>
+      <div class="card"><div class="num">${available}</div><div class="label">Vehicles available</div></div>
+      <div class="card"><div class="num">${mySales.length}</div><div class="label">Your vehicles sold</div></div>
+      <div class="card"><div class="num">${upcomingTd.length}</div><div class="label">Upcoming test drives</div></div>
+    </div>
+    <div class="panel">
+      <h2>Your open leads</h2>
+      <div class="panel-body">${myLeads.length ? renderLeadsTable(myLeads) : '<div class="empty">No open leads — add one from "New Lead".</div>'}</div>
+    </div>
+  `;
+}
+
+function renderInventory(user){
+  const list = vehicles.slice().sort((a,b)=> a.status==='Available' && b.status!=='Available' ? -1 : 1);
+  return `
+    <h1>Vehicle Inventory</h1>
+    <p class="lead">All vehicles, with live days-in-stock.</p>
+    <div class="panel"><div class="panel-body">
+      <table>
+        <thead><tr><th>Make/Model</th><th>Year</th><th>Condition</th><th>List Price</th><th>Intake</th><th>Days in Stock</th><th>Status</th></tr></thead>
+        <tbody>
+          ${list.map(v => {
+            const days = v.status === 'Sold' ? '—' : daysBetween(v.intake, todayStr());
+            const flagged = v.status !== 'Sold' && days !== '—' && days > 60;
+            return `<tr>
+              <td>${v.make} ${v.model}</td><td>${v.year}</td><td>${v.condition}</td>
+              <td>R${v.listPrice.toLocaleString()}</td><td>${v.intake}</td>
+              <td>${flagged ? `<span class="flag">${days} ⚠</span>` : days}</td>
+              <td><span class="badge ${v.status.replace(' ','')}">${v.status}</span></td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div></div>
+  `;
+}
+
+function renderLeadsTable(list){
+  return `
+    <table>
+      <thead><tr><th>Customer</th><th>Vehicle</th><th>Source</th><th>Status</th><th>Notes</th></tr></thead>
+      <tbody>
+        ${list.map(l => {
+          const v = l.vehicleId ? veh(l.vehicleId) : null;
+          return `<tr>
+            <td>${cust(l.customerId).name}</td>
+            <td>${v ? v.make+' '+v.model : '—'}</td>
+            <td>${l.source}</td>
+            <td><span class="badge ${l.status}">${l.status}</span></td>
+            <td>${l.notes || '—'}</td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>`;
+}
+
+function renderLeads(user){
+  const visible = user.role === 'Sales Manager' ? leads : leads.filter(l=>l.salespersonId===user.id);
+  return `
+    <h1>Leads</h1>
+    <p class="lead">${user.role === 'Sales Manager' ? 'All leads across the team.' : 'Leads assigned to you.'}</p>
+    <div class="panel"><div class="panel-body">
+      ${visible.length ? renderLeadsTable(visible) : '<div class="empty">No leads yet.</div>'}
+    </div></div>
+  `;
+}
+
+function renderNewLead(user){
+  const customerOptions = customers.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+  const vehicleOptions = vehicles.filter(v=>v.status==='Available').map(v=>`<option value="${v.id}">${v.make} ${v.model} (${v.year})</option>`).join('');
+  return `
+    <h1>New Lead</h1>
+    <p class="lead">Log a new enquiry.</p>
+    <div id="formMsg"></div>
+    <div class="panel"><div class="panel-body">
+      <form class="grid-form" onsubmit="submitLead(event)">
+        <div><label class="f">Customer</label><select id="flCustomer">${customerOptions}</select></div>
+        <div><label class="f">Vehicle of interest</label><select id="flVehicle">${vehicleOptions}</select></div>
+        <div><label class="f">Source</label>
+          <select id="flSource"><option>Walk-in</option><option>Phone</option><option>Online</option><option>Referral</option></select>
+        </div>
+        <div><label class="f">&nbsp;</label><div style="padding-top:8px;font-size:13px;color:var(--ink-soft);">Will be assigned to you (${user.name})</div></div>
+        <div class="full"><label class="f">Notes</label><textarea id="flNotes" placeholder="Anything useful for follow-up"></textarea></div>
+        <div class="full"><button type="submit">Log lead</button></div>
+      </form>
+    </div></div>
+  `;
+}
+
+function submitLead(e){
+  e.preventDefault();
+  const customerId = parseInt(document.getElementById('flCustomer').value);
+  const vehicleId = parseInt(document.getElementById('flVehicle').value);
+  const source = document.getElementById('flSource').value;
+  const notes = document.getElementById('flNotes').value;
+  leads.push({id: nextLeadId++, customerId, vehicleId, salespersonId: currentUserId, source, status:'Open', notes});
+  document.getElementById('formMsg').innerHTML = `<div class="msg ok">Lead logged.</div>`;
+  setTimeout(()=>{ currentView='leads'; render(); }, 600);
+}
+
+function renderTestDrives(user){
+  const openLeads = leads.filter(l=>l.status==='Open' && (user.role==='Sales Manager' || l.salespersonId===user.id));
+  const leadOptions = openLeads.map(l=>`<option value="${l.id}" data-vehicle="${l.vehicleId}">${cust(l.customerId).name} — ${l.vehicleId ? veh(l.vehicleId).make+' '+veh(l.vehicleId).model : 'no vehicle set'}</option>`).join('');
+  const visibleTds = testDrives.filter(t => user.role==='Sales Manager' || leads.find(l=>l.id===t.leadId)?.salespersonId===user.id);
+
+  return `
+    <h1>Test Drives</h1>
+    <p class="lead">Book and track test drives.</p>
+    <div id="formMsg"></div>
+    <div class="panel">
+      <h2>Book a test drive</h2>
+      <div class="panel-body">
+        <form class="grid-form" onsubmit="bookTestDrive(event)">
+          <div class="full"><label class="f">Lead</label><select id="tdLead">${leadOptions || '<option value="">No open leads</option>'}</select></div>
+          <div><label class="f">Date &amp; time</label><input type="datetime-local" id="tdWhen" required></div>
+          <div><label class="f">&nbsp;</label></div>
+          <div class="full"><button type="submit">Book test drive</button></div>
+        </form>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Scheduled test drives</h2>
+      <div class="panel-body">
+        ${visibleTds.length ? `
+        <table>
+          <thead><tr><th>Customer</th><th>Vehicle</th><th>When</th><th>Status</th></tr></thead>
+          <tbody>
+          ${visibleTds.map(t=>{
+            const l = leads.find(l=>l.id===t.leadId);
+            return `<tr><td>${cust(l.customerId).name}</td><td>${veh(t.vehicleId).make} ${veh(t.vehicleId).model}</td><td>${t.scheduledAt.replace('T',' ')}</td><td>${t.completed ? '<span class="badge Converted">Completed</span>' : '<span class="badge Open">Scheduled</span>'}</td></tr>`;
+          }).join('')}
+          </tbody>
+        </table>` : '<div class="empty">No test drives booked yet.</div>'}
+      </div>
+    </div>
+  `;
+}
+
+function bookTestDrive(e){
+  e.preventDefault();
+  const leadSel = document.getElementById('tdLead');
+  const leadId = parseInt(leadSel.value);
+  const when = document.getElementById('tdWhen').value;
+  const msgBox = document.getElementById('formMsg');
+  if(!leadId){ msgBox.innerHTML = `<div class="msg error">No open lead selected.</div>`; return; }
+  const lead = leads.find(l=>l.id===leadId);
+  const vehicle = veh(lead.vehicleId);
+  if(!vehicle || vehicle.status === 'Sold'){
+    msgBox.innerHTML = `<div class="msg error">This vehicle is already Sold — test drive blocked.</div>`;
+    return;
+  }
+  testDrives.push({id: nextTdId++, leadId, vehicleId: vehicle.id, scheduledAt: when, completed:false});
+  msgBox.innerHTML = `<div class="msg ok">Test drive booked for ${vehicle.make} ${vehicle.model}.</div>`;
+  render();
+}
+
+function renderRecordSale(user){
+  const availableVehicles = vehicles.filter(v=>v.status !== 'Sold');
+  const vehicleOptions = availableVehicles.map(v=>`<option value="${v.id}">${v.make} ${v.model} (${v.year}) — R${v.listPrice.toLocaleString()}</option>`).join('');
+  const customerOptions = customers.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+  return `
+    <h1>Record a Sale</h1>
+    <p class="lead">Marks the vehicle Sold automatically.</p>
+    <div id="formMsg"></div>
+    <div class="panel"><div class="panel-body">
+      <form class="grid-form" onsubmit="submitSale(event)">
+        <div><label class="f">Vehicle</label><select id="saleVehicle">${vehicleOptions}</select></div>
+        <div><label class="f">Customer</label><select id="saleCustomer">${customerOptions}</select></div>
+        <div><label class="f">Sale price (R)</label><input type="number" id="salePrice" required></div>
+        <div><label class="f">Finance status</label>
+          <select id="saleFinance"><option>Not Applied</option><option>Pending</option><option>Approved</option><option>Declined</option></select>
+        </div>
+        <div class="full"><button type="submit">Record sale</button></div>
+      </form>
+    </div></div>
+  `;
+}
+
+function submitSale(e){
+  e.preventDefault();
+  const vehicleId = parseInt(document.getElementById('saleVehicle').value);
+  const customerId = parseInt(document.getElementById('saleCustomer').value);
+  const price = parseFloat(document.getElementById('salePrice').value);
+  const financeStatus = document.getElementById('saleFinance').value;
+  const vehicle = veh(vehicleId);
+  const msgBox = document.getElementById('formMsg');
+  if(vehicle.status === 'Sold'){
+    msgBox.innerHTML = `<div class="msg error">This vehicle is already marked Sold.</div>`;
+    return;
+  }
+  sales.push({id: nextSaleId++, vehicleId, customerId, salespersonId: currentUserId, leadId:null, price, date: todayStr(), financeStatus});
+  vehicle.status = 'Sold';
+  const relatedLead = leads.find(l=>l.vehicleId===vehicleId && l.status==='Open' && l.salespersonId===currentUserId);
+  if(relatedLead) relatedLead.status = 'Converted';
+  msgBox.innerHTML = `<div class="msg ok">Sale recorded — ${vehicle.make} ${vehicle.model} marked Sold.</div>`;
+  setTimeout(()=>{ currentView='inventory'; render(); }, 700);
+}
+
+function renderReports(user){
+  const totalRevenue = sales.reduce((s,x)=>s+x.price,0);
+  const totalProfit = sales.reduce((s,x)=> s + (x.price - veh(x.vehicleId).costPrice), 0);
+  const inventoryValue = vehicles.filter(v=>v.status!=='Sold').reduce((s,v)=>s+v.listPrice,0);
+  const avgDays = sales.length ? Math.round(sales.reduce((s,x)=> s + daysBetween(veh(x.vehicleId).intake, x.date), 0) / sales.length) : 0;
+
+  const bySp = {};
+  sales.forEach(s=>{
+    const name = sp(s.salespersonId).name;
+    if(!bySp[name]) bySp[name] = {count:0, revenue:0};
+    bySp[name].count++; bySp[name].revenue += s.price;
+  });
+
+  const agedStock = vehicles.filter(v=>v.status==='Available' && daysBetween(v.intake, todayStr()) > 60);
+
+  return `
+    <h1>Manager Reports</h1>
+    <p class="lead">Dealership-wide performance.</p>
+    <div class="cards">
+      <div class="card"><div class="num">${sales.length}</div><div class="label">Vehicles sold</div></div>
+      <div class="card"><div class="num">R${totalRevenue.toLocaleString()}</div><div class="label">Total revenue</div></div>
+      <div class="card"><div class="num">R${totalProfit.toLocaleString()}</div><div class="label">Gross profit</div></div>
+      <div class="card"><div class="num">R${inventoryValue.toLocaleString()}</div><div class="label">Inventory value</div></div>
+      <div class="card"><div class="num">${avgDays}</div><div class="label">Avg days to sell</div></div>
+    </div>
+    <div class="panel">
+      <h2>Salesperson performance</h2>
+      <div class="panel-body">
+        ${Object.keys(bySp).length ? `<table><thead><tr><th>Salesperson</th><th>Vehicles Sold</th><th>Revenue</th></tr></thead><tbody>
+          ${Object.entries(bySp).map(([name,d])=>`<tr><td>${name}</td><td>${d.count}</td><td>R${d.revenue.toLocaleString()}</td></tr>`).join('')}
+        </tbody></table>` : '<div class="empty">No sales yet.</div>'}
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Ageing inventory (over 60 days)</h2>
+      <div class="panel-body">
+        ${agedStock.length ? `<table><thead><tr><th>Vehicle</th><th>Days in Stock</th><th>List Price</th></tr></thead><tbody>
+          ${agedStock.map(v=>`<tr><td>${v.make} ${v.model}</td><td class="flag">${daysBetween(v.intake, todayStr())}</td><td>R${v.listPrice.toLocaleString()}</td></tr>`).join('')}
+        </tbody></table>` : '<div class="empty">No ageing stock flagged.</div>'}
+      </div>
+    </div>
+  `;
+}
+
+/* Init */
+populateUserSelect();
+render();
+</script>
+</body>
+</html>
